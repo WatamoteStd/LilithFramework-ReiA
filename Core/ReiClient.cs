@@ -99,10 +99,10 @@ public class ReiClient
     /// With data limit 1495 bytes.
     /// </summary>
     /// <param name="data"></param>
-    public void Send(ReadOnlySpan<byte> data)
+    public ReiProtocol.SendResult Send(ReadOnlySpan<byte> data)
     {
         Socket socket = _socket!;
-        if(socket is null || !_isWork || data.Length is 0 or > ReiProtocol.PAYLOAD_MAXIMUM_SIZE) return;
+        if(socket is null || !_isWork || data.Length is 0 or > ReiProtocol.PAYLOAD_MAXIMUM_SIZE) return ReiProtocol.SendResult.InvalidLength;
 
         Span<byte> buffer = stackalloc byte[_headerSize + data.Length];
 
@@ -115,14 +115,17 @@ public class ReiClient
         try
         {
             socket.Send(buffer);
+            return ReiProtocol.SendResult.Ok;
         }
         catch(SocketException ex)
         {
             Console.WriteLine($"[ReiClient] : Socket droped. Error:{ex.Message}");
+            return ReiProtocol.SendResult.SocketError;
         }
-        catch(ObjectDisposedException)
+        catch(ObjectDisposedException ex)
         {
-
+            Console.WriteLine($"[ReiClient] : Object Dispose. Error:{ex.Message}");
+            return ReiProtocol.SendResult.ObjectDispose;
         }
 
     }

@@ -18,6 +18,11 @@ public class ReiEndPoint : EndPoint
         _socketAdress = tempEp.Serialize();
 
     }
+    public ReiEndPoint(string ip, ushort port) 
+        : this(BitConverter.ToUInt32(IPAddress.Parse(ip).GetAddressBytes(), 0), port)
+    {
+        
+    }
 
     public NetAdress GetNetAdress()
     {

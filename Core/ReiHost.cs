@@ -15,6 +15,8 @@ namespace Core;
 public class ReiHost
 {
 
+    public event Action<NetworkPeer>? OnPeerPacketReceived;
+
     private  Socket? _socket;
     private  Thread? _thread;
     private volatile bool _isRunning;
@@ -74,11 +76,14 @@ public class ReiHost
 
             try
             {
+                Console.WriteLine($"[ReiHost] RECEIVE LOOP : Enter try..");
 
                 int receivedBytes = _socket!.ReceiveFrom(buffer, buffer.Length, SocketFlags.None, ref remoteEp);
 
+                Console.WriteLine($"[ReiHost] RECEIVE LOOP : ReceivedBytes:{receivedBytes}");
                 if (receivedBytes >= headerSize)
                 {
+                    Console.WriteLine($"[ReiHost] RECEIVE LOOP : IF SUCCESFULLY ENTERED!");
                     HandleIncomingData(buffer.AsSpan(0, receivedBytes), (ReiEndPoint)remoteEp);
                 }
 
@@ -98,6 +103,7 @@ public class ReiHost
 
     private void HandleIncomingData(ReadOnlySpan<byte> data, ReiEndPoint senderEndPoint)
     {
+        Console.WriteLine($"[ReiHost] Handle Incoming Data entered..");
 
         NetAdress remoteAddr = senderEndPoint.GetNetAdress();
         
@@ -109,6 +115,7 @@ public class ReiHost
             {
                 _peers[remoteAddr] = peer;
                 _cachedPeersArray = _peers.Values.ToArray();
+                Console.WriteLine($"[ReiHost] New peer connected. Total peers:{_peers.Count}");
             }
             finally
             {
@@ -119,6 +126,7 @@ public class ReiHost
 
         Console.WriteLine($"[ReiHost] Received {data.Length} bytes from {senderEndPoint}");
         peer.ReceivePacket(data);
+        OnPeerPacketReceived?.Invoke(peer);
 
     }
 
