@@ -66,7 +66,7 @@ public class ReiClient
                 switch(header.Type)
                 {
                     
-                    case DeliveryTypes.UnreliableUnordered: _buffer.Write(payload); break;
+                    case DeliveryTypes.UnreliableUnordered: _buffer.TryWrite(payload); break;
                     default: break;
 
                 }
@@ -89,7 +89,7 @@ public class ReiClient
     public bool TryReadPacket(Span<byte> destination, out int bytesRead)
     {
         bytesRead = 0;
-        _buffer.Read(destination, out bytesRead);
+        _buffer.TryRead(destination, out bytesRead);
         return bytesRead > 0;
     }   
 

@@ -76,21 +76,17 @@ public class ReiHost
 
             try
             {
-                Console.WriteLine($"[ReiHost] RECEIVE LOOP : Enter try..");
 
                 int receivedBytes = _socket!.ReceiveFrom(buffer, buffer.Length, SocketFlags.None, ref remoteEp);
-
-                Console.WriteLine($"[ReiHost] RECEIVE LOOP : ReceivedBytes:{receivedBytes}");
                 if (receivedBytes >= headerSize)
                 {
-                    Console.WriteLine($"[ReiHost] RECEIVE LOOP : IF SUCCESFULLY ENTERED!");
                     HandleIncomingData(buffer.AsSpan(0, receivedBytes), (ReiEndPoint)remoteEp);
                 }
 
             }
             catch (SocketException ex) when (_isRunning)
             {
-                Console.WriteLine($"[ReiHost] Socket error: {ex.Message}");
+                //Console.WriteLine($"[ReiHost] Socket error: {ex.Message}");
             }
             catch (ObjectDisposedException)
             {
@@ -103,7 +99,6 @@ public class ReiHost
 
     private void HandleIncomingData(ReadOnlySpan<byte> data, ReiEndPoint senderEndPoint)
     {
-        Console.WriteLine($"[ReiHost] Handle Incoming Data entered..");
 
         NetAdress remoteAddr = senderEndPoint.GetNetAdress();
         
@@ -124,7 +119,7 @@ public class ReiHost
             _nextPeerId++;
         }
 
-        Console.WriteLine($"[ReiHost] Received {data.Length} bytes from {senderEndPoint}");
+        Console.WriteLine($"[ReiHost] Received with header({_headerSize} byte) : {data.Length} bytes from {senderEndPoint}");
         peer.ReceivePacket(data);
         OnPeerPacketReceived?.Invoke(peer);
 

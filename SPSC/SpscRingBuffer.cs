@@ -26,14 +26,14 @@ public unsafe sealed class SpscRingBuffer : IDisposable
 
     }
 
-    public void Write(ReadOnlySpan<byte> packetSpan)
+    public bool TryWrite(ReadOnlySpan<byte> packetSpan)
     {
 
         int requiredSize = packetSpan.Length + 2;
         if(requiredSize > Capacity)
         {
             Console.WriteLine($"[PacketDrop] Packet was bigger than actual capacity of buffer. Size:{requiredSize} Capacity:{Capacity}");
-            return;
+            return false;
         }
 
         long corruped = PtrWriter >= PtrReader
@@ -45,7 +45,7 @@ public unsafe sealed class SpscRingBuffer : IDisposable
         if(requiredSize > freeSpace)
         {
             Console.WriteLine($"[PacketDrop] Buffer full. Needed:{requiredSize} Free:{freeSpace}");
-            return;
+            return false;
 
         }
 
@@ -64,7 +64,7 @@ public unsafe sealed class SpscRingBuffer : IDisposable
         // is negative and every packet would be dropped (that was the old bug).
         if(wrapped && PtrReader - PtrWriter < requiredSize)
         {
-            return;
+            return false;
         }
 
         *(ushort*)PtrWriter = (ushort)packetSpan.Length;
@@ -77,15 +77,16 @@ public unsafe sealed class SpscRingBuffer : IDisposable
             PtrWriter += packetSpan.Length;
 
         }
+        return true;
 
     }
 
-    public void Read(Span<byte> readBuffer, out int bytesRead)
+    public bool TryRead(Span<byte> readBuffer, out int bytesRead)
     {
 
         bytesRead = 0;
 
-        if (PtrReader == PtrWriter) return;
+        if (PtrReader == PtrWriter) return false;
 
         ushort packetLength = *(ushort*)PtrReader; 
 
@@ -94,10 +95,10 @@ public unsafe sealed class SpscRingBuffer : IDisposable
             PtrReader = MemoryPtr;
             packetLength = *(ushort*)PtrReader;
 
-            if (PtrReader == PtrWriter) return;
+            if (PtrReader == PtrWriter) return false;
         }
 
-        if(packetLength > readBuffer.Length) return; // small buffer size
+        if(packetLength > readBuffer.Length) return false; // small buffer size
 
         PtrReader += 2;
         bytesRead = packetLength;
@@ -108,6 +109,8 @@ public unsafe sealed class SpscRingBuffer : IDisposable
         }
 
         PtrReader += packetLength;
+
+        return true;
 
     }
 

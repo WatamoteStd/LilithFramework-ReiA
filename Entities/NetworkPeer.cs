@@ -33,20 +33,30 @@ public class NetworkPeer
 
     }
 
+    /// <summary>
+    /// Write packets in buffer
+    /// </summary>
+    /// <param name="packetData">bytes</param>
     public void ReceivePacket(ReadOnlySpan<byte> packetData)
     {
 
         PacketHeader header = MemoryMarshal.Read<PacketHeader>(packetData);
 
         int headerSize = Unsafe.SizeOf<PacketHeader>();
-        ReadOnlySpan<byte> payload = packetData[headerSize..];
+        ReadOnlySpan<byte> payload = packetData[headerSize..packetData.Length];
 
         switch(header.Type)
         {
 
             case DeliveryTypes.UnreliableUnordered:
                 {
-                    if (payload.Length > 0) _spscBuffer.Write(payload);
+                    if (payload.Length > 0)
+                    {
+                        if(!_spscBuffer.TryWrite(payload))
+                        {
+                            Console.WriteLine($"[NetworkPeer #{EndPoint.ToString()}] Can't write data to SPSC buffer!");
+                        }
+                    }
                 }
                 break;
 
@@ -56,11 +66,19 @@ public class NetworkPeer
 
     }
 
+    /// <summary>
+    /// Reading bytes from buffer.
+    /// </summary>
+    /// <param name="destination">Copy to</param>
+    /// <param name="bytesRead"></param>
+    /// <returns></returns>
     public bool TryReadPacket(Span<byte> destination, out int bytesRead)
     {
-        _spscBuffer.Read(destination, out bytesRead);
+        bytesRead = 0;
+        _spscBuffer.TryRead(destination, out bytesRead);
         return bytesRead > 0;
     }
+
 
 
 }
