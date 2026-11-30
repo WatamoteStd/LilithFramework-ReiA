@@ -14,7 +14,7 @@ public unsafe sealed class SpscRingBuffer : IDisposable
 
         if ((capacity & (capacity - 1)) != 0 || capacity < 4096)
         {
-            throw new ArgumentException($"[SpscRingBuffer| Initialization] Invalid capacity. ( It might be always ^2 and now lower than 4096 bytes.)");
+            throw new ArgumentException($"[SpscRingBuffer| Initialization] Invalid capacity. ( It might be always ^2 and not lower than 4096 bytes.)");
         }
 
         MemoryPtr = (byte*)NativeMemory.Alloc(capacity);

@@ -3,12 +3,13 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Security;
 using Core.Owerwrite;
 using Entities;
 using Entities.Network;
 using ReiA;
+using ReiA.Results;
 using SPSC.Packets;
+using static ReiA.ReiProtocol;
 
 namespace Core;
 
@@ -22,7 +23,7 @@ public class ReiHost
     private volatile bool _isRunning;
 
     private readonly int _port;
-    private readonly Dictionary<NetAdress, NetworkPeer> _peers = new();
+    private readonly Dictionary<NetAddress, NetworkPeer> _peers = new();
     private readonly ReaderWriterLockSlim _lock = new();
     private volatile NetworkPeer[] _cachedPeersArray = new NetworkPeer[0];
 
@@ -32,13 +33,18 @@ public class ReiHost
     private uint _nextPeerId = 0;
 
     public readonly ushort PerPeerMemory = 4096; // def value
-    public int PeerCount => _peers.Count;
+    public int PeerCount => _cachedPeersArray.Length;
 
     public ReiHost(int port, ushort peerMemory = 4096)
     {
         _port = port;
         PerPeerMemory = peerMemory;
         _headerSize = Unsafe.SizeOf<PacketHeader>();
+
+        if ((peerMemory & (peerMemory - 1)) != 0 || peerMemory < 4096)
+        {
+            throw new ArgumentException($"[ReiHost| Initialization] Invalid capacity. ( It might be always ^2 and not lower than 4096 bytes.)");
+        }
     }
 
     public void Start()
@@ -84,9 +90,9 @@ public class ReiHost
                 }
 
             }
-            catch (SocketException ex) when (_isRunning)
+            catch (SocketException) when (_isRunning)
             {
-                //Console.WriteLine($"[ReiHost] Socket error: {ex.Message}");
+
             }
             catch (ObjectDisposedException)
             {
@@ -100,7 +106,10 @@ public class ReiHost
     private void HandleIncomingData(ReadOnlySpan<byte> data, ReiEndPoint senderEndPoint)
     {
 
-        NetAdress remoteAddr = senderEndPoint.GetNetAdress();
+        NetAddress remoteAddr = senderEndPoint.GetNetAdress();
+
+        PacketHeader header = MemoryMarshal.Read<PacketHeader>(data[.._headerSize]);
+        if(header.Version != ReiProtocol.CURRENT_VERSION) return;
         
         if (!_peers.TryGetValue(remoteAddr, out var peer))
         {
@@ -136,15 +145,15 @@ public class ReiHost
 
 
     /// <summary>
-    /// Send UnreliableUnordered packet with data limit 1495 bytes.
+    /// Send UnreliableUnordered packet with data limit 1200 bytes.
     /// </summary>
     /// <param name="peer"></param>
     /// <param name="data"></param>
-    public void SendTo(NetworkPeer peer, ReadOnlySpan<byte> data)
+    public SendResult SendTo(NetworkPeer peer, ReadOnlySpan<byte> data)
     {
         Socket? socket = _socket;
         
-        if(socket is null || !_isRunning || data.Length is 0 or > ReiProtocol.PAYLOAD_MAXIMUM_SIZE) return;
+        if(socket is null || !_isRunning || data.Length is 0 or > PAYLOAD_MAXIMUM_SIZE) return SendResult.InvalidLength;
 
 
         Span<byte> buffer = stackalloc byte[_headerSize + data.Length];
@@ -159,15 +168,16 @@ public class ReiHost
         {
             
             socket.SendTo(buffer, peer.EndPoint);
+            return SendResult.Ok;
 
         }
         catch(SocketException)
         {
-
+            return SendResult.SocketError;
         }
         catch(ObjectDisposedException)
         {
-
+            return SendResult.ObjectDispose;
         }
 
     }

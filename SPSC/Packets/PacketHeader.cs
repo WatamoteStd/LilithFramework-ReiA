@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using ReiA;
+using static ReiA.ReiProtocol;
 
 namespace SPSC.Packets;
 
@@ -6,6 +8,7 @@ namespace SPSC.Packets;
 public readonly struct PacketHeader
 {
     private readonly byte _flags;
+    public readonly byte Version;
     public readonly uint SequenceId;
     public readonly DeliveryTypes Type => (DeliveryTypes)(_flags & 0x03);
     public readonly bool IsACK => (_flags & 0x04) != 0;
@@ -20,6 +23,9 @@ public readonly struct PacketHeader
             flags |= (1 << 2);
         }
         _flags = flags; 
+
+        Version = CURRENT_VERSION;
+
     }
 
 }

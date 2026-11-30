@@ -5,7 +5,7 @@ using Entities.Network;
 
 namespace Core.Owerwrite;
 
-public class ReiEndPoint : EndPoint
+public sealed class ReiEndPoint : EndPoint
 {
 
     private SocketAddress _socketAdress;
@@ -24,14 +24,14 @@ public class ReiEndPoint : EndPoint
         
     }
 
-    public NetAdress GetNetAdress()
+    public NetAddress GetNetAdress()
     {
         
         ushort port = (ushort)((_socketAdress[2] << 8) | _socketAdress[3]);
 
         uint ip = (uint)(_socketAdress[4] | (_socketAdress[5] << 8) | (_socketAdress[6] << 16) | (_socketAdress[7] << 24));
 
-        return new NetAdress(ip, port);
+        return new NetAddress(ip, port);
 
     }
 
@@ -41,13 +41,16 @@ public class ReiEndPoint : EndPoint
 
     public override EndPoint Create(SocketAddress socketAddress)
     {
+        if(socketAddress.Family != AddressFamily.InterNetwork)
+            throw new ArgumentException("Rei supports IPv4 only.");
+            
         _socketAdress = socketAddress;
         return this;
     }
 
     public override string ToString()
     {
-        NetAdress addr = GetNetAdress();
+        NetAddress addr = GetNetAdress();
         IPAddress ip = new IPAddress(addr.Ip);
         return $"{ip}:{addr.Port}";
     }

@@ -3,7 +3,9 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Core.Owerwrite;
 using ReiA;
+using ReiA.Results;
 using SPSC.Packets;
+using static ReiA.ReiProtocol;
 
 namespace Core;
 
@@ -18,6 +20,7 @@ public class ReiClient
     private byte[] _receiveBuffer = new byte[1500];
 
     private readonly int _headerSize;
+    private readonly int _packetMaximumSize;
     private uint _sequenceId;
 
     public ReiClient(ReiEndPoint serverEnd, ushort bufferSize = 4096)
@@ -25,6 +28,8 @@ public class ReiClient
         _serverEndPoint = serverEnd;
         _buffer = new SpscRingBuffer(bufferSize); // ^2 always
         _headerSize = Unsafe.SizeOf<PacketHeader>();
+
+        _packetMaximumSize = _headerSize + ReiProtocol.PAYLOAD_MAXIMUM_SIZE;
     }
 
     public void Start()
@@ -57,9 +62,11 @@ public class ReiClient
             
                 int writenBytes = _socket!.Receive(_receiveBuffer);
 
-                if(writenBytes is 0 or > ReiProtocol.PAYLOAD_MAXIMUM_SIZE || writenBytes < _headerSize) continue;
+                if(writenBytes == 0 || writenBytes > _packetMaximumSize || writenBytes < _headerSize) continue;
 
                 PacketHeader header = MemoryMarshal.Read<PacketHeader>(_receiveBuffer.AsSpan(0, _headerSize));
+
+                if(header.Version != ReiProtocol.CURRENT_VERSION) continue;
 
                 ReadOnlySpan<byte> payload = _receiveBuffer[_headerSize..writenBytes];
 
@@ -83,6 +90,11 @@ public class ReiClient
         {
             _isWork = false;
         }
+        catch(ArgumentException ex)
+        {
+            _isWork = false;
+            Console.WriteLine($"[ReiClient]: Receive stopped. Exception:{ex.Message}");
+        }
 
     }
 
@@ -96,13 +108,13 @@ public class ReiClient
 
     /// <summary>
     /// Send UnreliableUnordered packet to server EndPoint.
-    /// With data limit 1495 bytes.
+    /// With data limit 1200 bytes.
     /// </summary>
     /// <param name="data"></param>
-    public ReiProtocol.SendResult Send(ReadOnlySpan<byte> data)
+    public SendResult Send(ReadOnlySpan<byte> data)
     {
         Socket socket = _socket!;
-        if(socket is null || !_isWork || data.Length is 0 or > ReiProtocol.PAYLOAD_MAXIMUM_SIZE) return ReiProtocol.SendResult.InvalidLength;
+        if(socket is null || !_isWork || data.Length is 0 or > PAYLOAD_MAXIMUM_SIZE) return SendResult.InvalidLength;
 
         Span<byte> buffer = stackalloc byte[_headerSize + data.Length];
 
@@ -115,17 +127,17 @@ public class ReiClient
         try
         {
             socket.Send(buffer);
-            return ReiProtocol.SendResult.Ok;
+            return SendResult.Ok;
         }
         catch(SocketException ex)
         {
             Console.WriteLine($"[ReiClient] : Socket droped. Error:{ex.Message}");
-            return ReiProtocol.SendResult.SocketError;
+            return SendResult.SocketError;
         }
         catch(ObjectDisposedException ex)
         {
             Console.WriteLine($"[ReiClient] : Object Dispose. Error:{ex.Message}");
-            return ReiProtocol.SendResult.ObjectDispose;
+            return SendResult.ObjectDispose;
         }
 
     }
